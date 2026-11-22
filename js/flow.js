@@ -33,6 +33,10 @@
   const names = (s) => [...s].map(name).join(', ');
 
   function analyze(bs) {
+    // laboratorios apilados: una sola máquina (la de abajo), con la receta de la pila y todos sus clasificadores
+    const labs = RT ? RT.labStacks(bs) : null;
+    if (labs) bs = labs.view;
+    const stackN = (i) => (labs && labs.count.get(i)) || 1;
     const items = new Map(), supplied = new Map(), sinks = new Map(), moves = new Map(), issues = [];
     const get = (m, i) => { if (!m.has(i)) m.set(i, new Set()); return m.get(i); };
     let changed = true;
@@ -234,6 +238,10 @@
       incMachines.set(i, lo);
       if (hi > lo) issues.push({ level: 'warn', kind: 'inc', i, msg: t(lo ? 'flow.incMixed' : 'flow.incPartial', { level: lo }), items: [] });
     });
+    if (labs) for (const [k, list] of labs.members) for (const i of list) {
+      if (incMachines.has(k)) incMachines.set(i, incMachines.get(k));
+      if (i !== k && supplied.has(k)) supplied.set(i, supplied.get(k));   // a toda la pila le llega lo que entra por la base
+    }
     const inc = { belts: incBelts, machines: incMachines, coaters };
 
     // comprobaciones
@@ -254,8 +262,9 @@
             if (c > 0 && c + 1e-6 < need) issues.push({ level: 'warn', kind: 'sorter', i, items: [id],
               msg: t(key, { item: name(id), cap: fmt(c), need: fmt(need), pct: Math.floor(c / need * 100) }) });
           });
-          slow(m.in, ins, 'flow.sorterIn');
-          if (outSorters) slow(m.out, outs, 'flow.sorterOut');
+          const n = stackN(i), all = (rows) => rows.map(([id, v]) => [id, v * n]);
+          slow(all(m.in), ins, 'flow.sorterIn');
+          if (outSorters) slow(all(m.out), outs, 'flow.sorterOut');
         }
       }
       if (P && P.STATION_SLOTS[b.itemId]) {

@@ -96,7 +96,7 @@ Los puntos de entrada/salida de cinta se ven siempre (tenues; resaltados con la 
 
 ## Apilado
 
-Al colocar un almacén, tanque, laboratorio o distribuidor encima de otro compatible, se apila solo (`DSPStack`): almacén Mk.I sobre almacén o divisor (+2), Mk.II (+3), tanque (+3), laboratorio (+3) y distribuidor sobre almacén (+1,87). El de arriba apunta al de abajo como entrada. Las pilas llevan una insignia ×N.
+Al colocar un almacén, tanque, laboratorio o distribuidor encima de otro compatible, se apila solo (`DSPStack`): almacén Mk.I sobre almacén o divisor (+2), Mk.II (+3), tanque (+3), laboratorio (+3) y distribuidor sobre almacén (+1,87). El de arriba apunta al de abajo como entrada. Las pilas llevan una insignia ×N. Los laboratorios de una pila comparten receta y modo (los del de abajo): al cambiar uno cambian todos, y la simulación trata la pila como una sola máquina N veces más rápida que recibe y entrega por los clasificadores de la base.
 
 ## Formas exactas
 

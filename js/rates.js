@@ -51,6 +51,60 @@
     return { recipe: b.recipeId, speed, base: r.time, cycle, inc, mode, in: r.in.map(([i, n]) => [i, n * k]), out: r.out.map(([i, n]) => [i, n * k * extra]) };
   }
 
+  // Laboratorios apilados: la pila trabaja como una sola máquina. Todos llevan la receta del de abajo, las
+  // entradas suben de uno a otro y lo fabricado baja, así que todo entra y sale por los clasificadores de
+  // cualquiera de ellos (normalmente, los de la base).
+  //   labStacks(bs) → { baseOf(i) → índice del laboratorio de abajo (i si no está apilado),
+  //                     count: Map(base → laboratorios de la pila), recipe: Map(base → receta de la pila),
+  //                     view: copia de la lista en la que la base lleva la receta, los de encima ninguna y los
+  //                           clasificadores de toda la pila apuntan a la base }
+  function labStacks(bs) {
+    const below = (i) => { const b = bs[i], d = b && isLab(b) ? bs[b.inputObjIdx] : null; return d && isLab(d) && d !== b ? b.inputObjIdx : -1; };
+    const baseOf = (i) => { for (let n = 0, d; n < 50 && (d = below(i)) >= 0; n++) i = d; return i; };
+    const count = new Map(), recipe = new Map(), members = new Map();
+    bs.forEach((b, i) => {
+      if (!b || !isLab(b)) return;
+      const k = baseOf(i);
+      count.set(k, (count.get(k) || 0) + 1);
+      if (!members.has(k)) members.set(k, []);
+      members.get(k).push(i);
+    });
+    // la receta es la del de abajo; si no la tiene (archivos antiguos), la del primero que la tenga hacia arriba
+    for (const [k, list] of members) {
+      list.sort((a, c) => (bs[a].z || 0) - (bs[c].z || 0));
+      recipe.set(k, bs[k].recipeId || (bs[list.find((i) => bs[i].recipeId)] || {}).recipeId || 0);
+    }
+    const view = bs.map((b, i) => {
+      if (!b) return b;
+      if (isLab(b)) { const k = baseOf(i), r = k === i ? recipe.get(k) : 0; return r === b.recipeId ? b : { ...b, recipeId: r }; }
+      if (b.itemId >= 2011 && b.itemId <= 2014) {
+        const o = bs[b.outputObjIdx] && isLab(bs[b.outputObjIdx]) ? baseOf(b.outputObjIdx) : b.outputObjIdx;
+        const f = bs[b.inputObjIdx] && isLab(bs[b.inputObjIdx]) ? baseOf(b.inputObjIdx) : b.inputObjIdx;
+        if (o !== b.outputObjIdx || f !== b.inputObjIdx) return { ...b, outputObjIdx: o, inputObjIdx: f };
+      }
+      return b;
+    });
+    return { baseOf, count, recipe, members, view };
+  }
+
+  // Pone a todos los laboratorios de cada pila la receta y el modo del de abajo (así lo hace el juego al apilar).
+  // Cambia la lista; devuelve cuántos ha tocado.
+  function normalizeLabs(bs) {
+    const st = labStacks(bs);
+    let n = 0;
+    for (const [k, list] of st.members) {
+      const r = st.recipe.get(k), par = bs[k].parameters || [];
+      for (const i of list) {
+        const b = bs[i];
+        let ch = false;
+        if ((b.recipeId || 0) !== r) { b.recipeId = r; ch = true; }
+        if (i !== k && b.parameters && (b.parameters[0] !== par[0] || b.parameters[1] !== par[1]) && par.length >= 2) { b.parameters = [...b.parameters]; b.parameters[0] = par[0]; b.parameters[1] = par[1]; ch = true; }
+        if (ch) n++;
+      }
+    }
+    return n;
+  }
+
   function power(b, level) {
     const m = M[b.itemId];
     if (!m || (m.work === undefined && m.idle === undefined)) return null;
@@ -82,6 +136,6 @@
     return { items: rows, machines, work, idle, gen, notes };
   }
 
-  root.DSPRates = { machine, power, totals, sorter, SORTER_SPEED, INC, PROLIF, NO_EXTRA, canExtra, accMode, accForced, sprays };
+  root.DSPRates = { machine, power, totals, sorter, labStacks, normalizeLabs, isLab, SORTER_SPEED, INC, PROLIF, NO_EXTRA, canExtra, accMode, accForced, sprays };
   if (typeof module !== 'undefined') module.exports = root.DSPRates;
 })(typeof window !== 'undefined' ? window : globalThis);

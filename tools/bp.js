@@ -47,6 +47,7 @@ const out = (data, file) => (file ? fs.writeFileSync(file, data) : process.stdou
     process.exit(1);
   }
   const bp = await read(file);
+  if (cmd === 'info' || cmd === 'sim' || cmd === 'check') RT.normalizeLabs(bp.buildings);   // stacked labs share the bottom recipe
   if (cmd === 'decode') {
     const j = { ...bp, buildings: bp.buildings.map((b) => { const p = PR.read(b); return { _name: name(b.itemId), ...(p ? { _props: p } : {}), ...b }; }) };
     out(JSON.stringify(j, null, 1), dest);

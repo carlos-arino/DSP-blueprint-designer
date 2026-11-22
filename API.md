@@ -118,7 +118,8 @@ In `list()` and `get()` each building has `i, itemId, name, kind, x, y, z, yaw` 
 - **Inputs:** station output ports (a full belt of the chosen product), generating monitors, and labelled belts when nothing comes in before and no machine further on outputs that product (a label on an output belt doesn't create product).
 - **Outputs:** consuming monitors, station input ports and depots without output sorters. Without outputs, belts fill up and everything stops, as in the game; `openEnds` makes the end of belts with no exit remove what reaches them.
 - **Back pressure:** only what is consumed comes in. Each machine runs at the speed of its scarcest input and of what can be taken out of it.
-- Proliferators: each spray coater sprays what passes on the belt through its cell with the proliferator carried by the belt that crosses it one level up (if that belt brings nothing known, label it with the proliferator); a machine whose inputs all arrive sprayed gives extra products or runs faster depending on its mode (parameter 0; 1 in labs) and uses more power; the proliferator used by the coaters is in `sprays`.
+- Proliferators: each spray coater sprays what passes on the belt through its cell with the proliferator carried by the belt that crosses it one level up (if that belt brings nothing known, label it with the proliferator); a machine whose inputs all arrive sprayed gives extra products or runs faster depending on its mode (parameter 0; 1 in labs) and uses more power; the proliferator used by the coaters is in `sprays`. 
+- Stacked labs: the whole stack has the recipe and mode of the bottom one (`setRecipe` on one changes all); in `sim()` the stack is a single machine at N times the rate and each lab is listed with its share and `stack: N`.
 - No stacking on the belt; the fractionator is approximate.
 
 ### Rates and power

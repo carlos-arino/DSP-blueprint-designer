@@ -104,7 +104,7 @@ Belt input/output points are always shown (faint; highlighted with the belt tool
 
 ## Stacking
 
-When you place a depot, tank, lab or logistics distributor on top of a compatible building, it stacks automatically (`DSPStack`): depot Mk.I on a depot or splitter (+2), Mk.II (+3), tank (+3), lab (+3) and distributor on a depot (+1.87). The upper one points to the lower one as its input. Stacks carry a ×N badge.
+When you place a depot, tank, lab or logistics distributor on top of a compatible building, it stacks automatically (`DSPStack`): depot Mk.I on a depot or splitter (+2), Mk.II (+3), tank (+3), lab (+3) and distributor on a depot (+1.87). The upper one points to the lower one as its input. Stacks carry a ×N badge. Labs in a stack share recipe and mode (those of the bottom one): changing one changes them all, and the simulation treats the stack as a single machine N times faster that is fed and emptied through the sorters at the base.
 
 ## Exact shapes
 

@@ -36,6 +36,9 @@
 //     de proliferado que le llega (productos extra o más velocidad, js/rates.js) y cada pulverizador retira de la
 //     cinta que lo cruza el proliferador que gasta: lo que rocía por minuto entre los rociados de cada unidad.
 //     El nivel es estructural: si el proliferador no llega, la máquina se sigue contando como proliferada.
+//   · Laboratorios apilados: la pila es una sola máquina con la receta del de abajo y N veces su ritmo; las
+//     entradas suben y lo fabricado baja, así que todo entra y sale por los clasificadores de la pila (en
+//     machines sale cada laboratorio con su parte y stack = N).
 //   · Sin apilado en la cinta. El fraccionador se aproxima (1 % del hidrógeno que pasa).
 // Se resuelve por iteraciones: demanda hacia atrás, suministro hacia delante y velocidad de cada máquina.
 (function (root) {
@@ -52,6 +55,9 @@
   function run(bs, opts = {}) {
     const N = bs.length, maxIt = opts.iterations || 400;
     const inc = opts.inc || (root.DSPFlow ? root.DSPFlow.analyze(bs).inc : null);
+    // laboratorios apilados: una sola máquina (la de abajo) con la receta de la pila y N veces su ritmo
+    const labs = RT.labStacks(bs);
+    bs = labs.view;
     const incOf = (i) => (inc && inc.machines.get(i)) || 0;
     // pulverizadores: cinta del proliferador → { coater, item, belt, spray, per }
     const coaterAt = new Map();
@@ -183,8 +189,8 @@
     // ---------------------------------------------------------------- estado
     const machines = new Map();
     bs.forEach((b, i) => {
-      const m = recipeOK(b) && RT.machine(b, incOf(i));
-      if (m) machines.set(i, { need: Object.fromEntries(m.in), prod: Object.fromEntries(m.out), r: 1, rIn: 1, rOut: 1, bound: 1, got: {}, gotBy: {}, limit: { kind: 'none', item: 0 } });
+      const m = recipeOK(b) && RT.machine(b, incOf(i)), n = labs.count.get(i) || 1;
+      if (m) machines.set(i, { n, need: Object.fromEntries(m.in.map(([x, v]) => [x, v * n])), prod: Object.fromEntries(m.out.map(([x, v]) => [x, v * n])), r: 1, rIn: 1, rOut: 1, bound: 1, got: {}, gotBy: {}, limit: { kind: 'none', item: 0 } });
     });
     let flow = Array.from({ length: N }, () => ({}));       // lo que pasa por cada cinta (antes de que cojan)
     let pass = Array.from({ length: N }, () => ({}));       // lo que sigue hacia delante
@@ -487,7 +493,12 @@
     return {
       belts: new Map(flow.map((f, i) => [i, f]).filter(([i]) => isBelt(bs[i]))),
       sorters: new Map(moved.map((f, i) => [i, f]).filter(([i]) => isSorter(bs[i]))),
-      machines: new Map([...machines].map(([i, m]) => [i, { r: m.r, rIn: m.rIn, rOut: m.rOut, limit: m.limit, need: m.need, prod: m.prod, got: m.got, made: m.made, inc: incOf(i) }])),
+      // un laboratorio de una pila: su parte (todos van igual)
+      machines: new Map([...machines].flatMap(([i, m]) => {
+        const part = (o) => (m.n > 1 ? Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v / m.n])) : o);
+        const e = { r: m.r, rIn: m.rIn, rOut: m.rOut, limit: m.limit, need: part(m.need), prod: part(m.prod), got: part(m.got), made: part(m.made), inc: incOf(i), stack: m.n };
+        return (m.n > 1 ? labs.members.get(i) : [i]).map((j) => [j, e]);
+      })),
       sources: new Map([...sources].filter(([, v]) => Object.keys(v).length)), sinks: new Map([...sinks].filter(([, v]) => Object.keys(v).length)),
       jams, offers, sprays, iterations: it, converged,
     };

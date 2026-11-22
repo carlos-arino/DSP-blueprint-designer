@@ -2217,6 +2217,7 @@
     const k = S.bp ? [S.edits || 0, S.bp.buildings.length, S.openEnds, S.fillDepots, I18N.lang].join(':') : '';   // los avisos llevan texto
     if (S.bp && S.flowBp === S.bp && S.flowKey === k) return;
     S.flowBp = S.bp; S.flowKey = k;
+    if (S.bp) RT.normalizeLabs(S.bp.buildings);   // laboratorios apilados: todos con la receta y el modo del de abajo
     S.flow = S.bp ? FL.analyze(S.bp.buildings) : null;
     S.sim = S.bp ? SM.run(S.bp.buildings, { openEnds: S.openEnds, fillDepots: S.fillDepots, inc: S.flow.inc }) : null;
     S.inc = new Map();   // edificio → nivel de proliferado con el que trabaja (0 = sin proliferar)
@@ -2987,7 +2988,7 @@
     if (act === 'accMode') {
       // qué hace la máquina con el proliferador: 0 = productos extra, 1 = acelerar (parámetro 0; el 1 en los laboratorios)
       pushUndo();
-      for (const x of S.sel) {
+      for (const x of withLabStack([...S.sel])) {
         if (!IT.RECIPE_GROUP[x.itemId] || x.itemId === 2314) continue;
         const k = x.itemId === 2901 || x.itemId === 2902 ? 1 : 0;
         x.parameters = [...(x.parameters || [])]; while (x.parameters.length <= k) x.parameters.push(0);
@@ -3068,6 +3069,12 @@
     });
   }
   function closeRecipePicker() { const p = $('recipePop'); if (p) p.remove(); }
+  // Los laboratorios de una pila comparten receta y modo: lo que se cambia en uno se cambia en todos
+  function withLabStack(list) {
+    const bs = S.bp.buildings, st = RT.labStacks(bs), out = new Set(list);
+    for (const b of list) if (RT.isLab(b)) for (const i of st.members.get(st.baseOf(bs.indexOf(b))) || []) out.add(bs[i]);
+    return [...out];
+  }
   function applyRecipe(id) {
     closeRecipePicker();
     const group = IT.RECIPE_INFO[id] && IT.RECIPE_INFO[id].group;
@@ -3077,7 +3084,7 @@
     });
     if (!targets.length) { toast(t('recipe.bad'), true); return; }
     pushUndo();
-    for (const b of targets) b.recipeId = id;
+    for (const b of withLabStack(targets)) b.recipeId = id;
     refresh();
     if (targets.length < S.sel.size && S.sel.size > 1) toast(t('recipe.applied', { n: targets.length }));
   }

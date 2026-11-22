@@ -118,7 +118,8 @@ En `list()` y `get()` cada edificio trae `i, itemId, name, kind, x, y, z, yaw` y
 - **Entradas:** puertos de salida de estaciones (cinta llena del producto elegido), monitores que generan y cintas con etiqueta cuando antes no entra nada y después ninguna máquina deja ese producto (una etiqueta en una cinta de salida no inventa producto).
 - **Salidas:** monitores que consumen, puertos de entrada de estaciones y almacenes sin clasificadores de salida. Sin salidas, las cintas se llenan y todo se para, como en el juego; `openEnds` hace que el final de las cintas sin salida retire lo que llega.
 - **Contrapresión:** solo entra lo que se consume. Cada máquina va a la velocidad de su entrada más escasa y de lo que le pueden sacar.
-- Proliferadores: cada pulverizador rocía lo que pasa por la cinta de su casilla con el proliferador que lleva la cinta que lo cruza un nivel más arriba (si esa cinta no trae nada conocido, ponle la etiqueta del proliferador); una máquina a la que le llegan todas las entradas rociadas da productos extra o va más rápido según su modo (parámetro 0; el 1 en laboratorios) y gasta más energía; el proliferador que gastan los pulverizadores sale en `sprays`.
+- Proliferadores: cada pulverizador rocía lo que pasa por la cinta de su casilla con el proliferador que lleva la cinta que lo cruza un nivel más arriba (si esa cinta no trae nada conocido, ponle la etiqueta del proliferador); una máquina a la que le llegan todas las entradas rociadas da productos extra o va más rápido según su modo (parámetro 0; el 1 en laboratorios) y gasta más energía; el proliferador que gastan los pulverizadores sale en `sprays`. 
+- Laboratorios apilados: toda la pila lleva la receta y el modo del de abajo (`setRecipe` sobre uno cambia todos); en `sim()` la pila es una sola máquina con N veces el ritmo y cada laboratorio sale con su parte y `stack: N`.
 - Sin apilado en la cinta; el fraccionador es aproximado.
 
 ### Ritmos y potencia
