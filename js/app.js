@@ -1286,6 +1286,14 @@
     return b;
   }
 
+  // Divisor recién puesto sobre una cinta: sustituye a la de su casilla y se engancha a las de los lados, como en el juego
+  function splitterPlaced(b) {
+    const lv = new Set(beltPorts(b).map((p) => p.level));
+    const under = new Set(S.bp.buildings.filter((x) => isBelt(x) && lv.has(levelOf(x)) && Math.abs(x.x - b.x) < 0.1 && Math.abs(x.y - b.y) < 0.1));
+    if (under.size) removeBuildings(under);
+    joinBeltEnds(new Set([b]));
+  }
+
   function placeBuilding(x, y) {
     const b = makeBuilding(S.placeItem, x, y, S.ghostRot * 90);
     if (!b) return;
@@ -1294,6 +1302,7 @@
     pushUndo();
     b.index = S.bp.buildings.length;
     S.bp.buildings.push(b);
+    if (b.itemId === 2020) splitterPlaced(b);
     S.sel.clear(); S.sel.add(b);
     refresh();
     if (stacked && S.bp.buildings.includes(b)) toast(t('stack.on', { name: IT.itemName(S.bp.buildings[b.inputObjIdx].itemId), z: I18N.num(b.z) }));
@@ -1718,10 +1727,17 @@
   function joinBeltEnds(moved, all) {
     const bs = S.bp.buildings;
     let n = 0;
+    // Una cinta que llega desde otra casilla no puede acabar en la cinta de SALIDA de un divisor (lo hacían
+    // versiones anteriores al unir finales): se suelta y entra por su puerto más abajo.
+    for (const b of bs) {
+      const t = isBelt(b) ? bs[b.outputObjIdx] : null;
+      if (t && isBelt(t) && bs[t.inputObjIdx] && bs[t.inputObjIdx].itemId === 2020) { b.outputObjIdx = -1; b.outputToSlot = 0; }
+    }
     const ahead = (b) => {
       const a = b.yaw * Math.PI / 180, x = Math.round(b.x + Math.sin(a)), y = Math.round(b.y + Math.cos(a));
-      return bs.find((t) => isBelt(t) && t !== b && Math.abs(t.x - x) < 0.3 && Math.abs(t.y - y) < 0.3 && levelOf(t) === levelOf(b));
+      return bs.find((t) => isBelt(t) && t !== b && !isSplitterStub(t) && Math.abs(t.x - x) < 0.3 && Math.abs(t.y - y) < 0.3 && levelOf(t) === levelOf(b));
     };
+    n += joinSplitterPorts();
     for (const b of bs) {
       if (!isBelt(b) || b.outputObjIdx >= 0) continue;
       const t = ahead(b);
@@ -1733,13 +1749,53 @@
     return n;
   }
 
+  // Trocito de cinta enganchado a un puerto de divisor (a 0,2 del centro de la casilla del divisor)
+  function isSplitterStub(b) {
+    const bs = S.bp.buildings, f = bs[b.inputObjIdx], o = bs[b.outputObjIdx];
+    return isBelt(b) && ((!!f && f.itemId === 2020) || (!!o && o.itemId === 2020));
+  }
+  // Engancha a los puertos libres de cada divisor las cintas de la casilla de al lado, como hace el juego:
+  // la que termina apuntando al divisor entra por el puerto; la que empieza alejándose en línea recta sale de él.
+  // Devuelve cuántas conexiones ha hecho.
+  function joinSplitterPorts() {
+    const bs = S.bp.buildings;
+    let n = 0;
+    const fed = new Set();
+    for (const b of bs) { const t = isBelt(b) ? bs[b.outputObjIdx] : null; if (t && isBelt(t)) fed.add(t); }
+    for (const sp of bs.filter((b) => b.itemId === 2020)) {
+      const si = bs.indexOf(sp);
+      for (const p of beltPorts(sp)) {
+        if (bs.some((b) => isBelt(b) && ((b.inputObjIdx === si && b.inputFromSlot === p.slot) || (b.outputObjIdx === si && b.outputToSlot === p.slot)))) continue;
+        const cx = Math.round(sp.x) + p.dir[0], cy = Math.round(sp.y) + p.dir[1];
+        const nb = bs.find((b) => isBelt(b) && levelOf(b) === p.level && Math.abs(b.x - cx) < 0.1 && Math.abs(b.y - cy) < 0.1);
+        if (!nb || !S.templates[nb.itemId]) continue;
+        const a = nb.yaw * Math.PI / 180, dx = Math.round(Math.sin(a)), dy = Math.round(Math.cos(a));
+        const into = nb.outputObjIdx < 0 && dx === -p.dir[0] && dy === -p.dir[1];
+        const away = !into && dx === p.dir[0] && dy === p.dir[1] && !bs[nb.inputObjIdx] && !fed.has(nb);
+        if (!into && !away) continue;
+        const stub = makeBuilding(nb.itemId, r2(p.pos[0]), r2(p.pos[1]), nb.yaw);
+        stub.z = stub.z2 = p.level; stub.inputToSlot = 1;
+        stub.index = bs.length; bs.push(stub);
+        if (into) {
+          nb.outputObjIdx = bs.indexOf(stub); nb.outputToSlot = 1;
+          stub.outputObjIdx = si; stub.outputToSlot = p.slot;
+        } else {
+          stub.inputObjIdx = si; stub.inputFromSlot = p.slot;
+          stub.outputObjIdx = bs.indexOf(nb); stub.outputToSlot = 1;
+        }
+        n++;
+      }
+    }
+    return n;
+  }
+
   // Fusiona cada cinta movida con la cinta quieta que tenga debajo. Devuelve cuántas, o false si alguna no encaja
   // (la que llegaba a la de debajo vendría desde la casilla a la que sale la movida: flujo contrario).
   function mergeDroppedBelts(moved) {
     const bs = S.bp.buildings, pairs = [];
     for (const m of moved) {
       if (!isBelt(m)) continue;
-      const e = bs.find((x) => isBelt(x) && !moved.has(x) && Math.abs(x.x - m.x) < 0.3 && Math.abs(x.y - m.y) < 0.3 && levelOf(x) === levelOf(m));
+      const e = bs.find((x) => isBelt(x) && !moved.has(x) && Math.abs(x.x - m.x) < 0.1 && Math.abs(x.y - m.y) < 0.1 && levelOf(x) === levelOf(m));
       if (e) pairs.push([m, e]);
     }
     if (!pairs.length) return 0;
@@ -1812,7 +1868,8 @@
       if (!isBelt(b)) continue;
       const k = `${Math.round(b.x)},${Math.round(b.y)},${levelOf(b)}`;
       const l = cells.get(k) || cells.set(k, []).get(k);
-      if (l.some((a) => !extra.has(a) && Math.abs(a.x - b.x) < 0.3 && Math.abs(a.y - b.y) < 0.3)) extra.add(b);
+      // 0,1: las cintas de dos puertos de un divisor comparten casilla (a 0,2 del centro) y no están repetidas
+      if (l.some((a) => !extra.has(a) && Math.abs(a.x - b.x) < 0.1 && Math.abs(a.y - b.y) < 0.1)) extra.add(b);
       else l.push(b);
     }
     return extra;
@@ -3376,6 +3433,7 @@ Editor: select(indices) · selection() · undo() · redo() · fit() · setLang('
           pushUndo();
           applyStack(b);
           b.index = bsx().length; bsx().push(b);
+          if (itemId === 2020) splitterPlaced(b);
           S.sel = new Set([b]);
           refresh();
           return { i: bsx().indexOf(b) };

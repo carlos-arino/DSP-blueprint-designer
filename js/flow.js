@@ -293,16 +293,35 @@
       if (!isBelt(b)) return;
       const k = `${Math.round(b.x)},${Math.round(b.y)},${Math.max(0, Math.round(b.z || 0))}`;
       const l = cellBelts.get(k) || cellBelts.set(k, []).get(k);
-      if (l.some((a) => Math.abs(a.x - b.x) < 0.3 && Math.abs(a.y - b.y) < 0.3)) { dup++; if (firstDup < 0) firstDup = i; }
+      // 0,1: las cintas de dos puertos de un divisor comparten casilla (a 0,2 del centro) y no están repetidas
+      if (l.some((a) => Math.abs(a.x - b.x) < 0.1 && Math.abs(a.y - b.y) < 0.1)) { dup++; if (firstDup < 0) firstDup = i; }
       l.push(b);
     });
     if (dup) issues.unshift({ level: 'warn', kind: 'dup', i: firstDup, msg: t('flow.dup', { n: dup }), items: [] });
     // finales de cinta sin unir que apuntan a otra cinta del mismo nivel (el juego los une al construir)
     let ends = 0, firstEnd = -1;
+    const SPL = root.DSPSplitter || {}, SIDE = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
+    const count = (i) => { ends++; if (firstEnd < 0) firstEnd = i; };
     bs.forEach((b, i) => {
-      if (!isBelt(b) || bs[b.outputObjIdx]) return;
+      if (!isBelt(b)) return;
+      // cinta que llega desde otra casilla a la cinta de salida de un divisor: enlace imposible (no pasa nada por él)
+      const o = bs[b.outputObjIdx];
+      if (isBelt(o) && bs[o.inputObjIdx] && bs[o.inputObjIdx].itemId === 2020) { count(i); return; }
+      if (o) return;
       const a = b.yaw * Math.PI / 180, x = Math.round(b.x + Math.sin(a)), y = Math.round(b.y + Math.cos(a));
       const lv = Math.max(0, Math.round(b.z || 0));
+      // final que apunta a un puerto libre de un divisor
+      const sp = bs.find((c) => c.itemId === 2020 && Math.abs(c.x - x) < 0.1 && Math.abs(c.y - y) < 0.1), si = bs.indexOf(sp);
+      if (sp && SPL[sp.modelIndex]) {
+        const ya = (sp.yaw || 0) * Math.PI / 180, dx = Math.round(Math.sin(a)), dy = Math.round(Math.cos(a));
+        const free = SPL[sp.modelIndex].ports.some(([slot, side, level]) => {
+          const [lx, ly] = SIDE[side], wx = Math.round(lx * Math.cos(ya) + ly * Math.sin(ya)), wy = Math.round(-lx * Math.sin(ya) + ly * Math.cos(ya));
+          return wx === -dx && wy === -dy && Math.round(sp.z || 0) + level === lv &&
+            !bs.some((c) => isBelt(c) && ((c.inputObjIdx === si && c.inputFromSlot === slot) || (c.outputObjIdx === si && c.outputToSlot === slot)));
+        });
+        if (free) count(i);
+        return;
+      }
       const ahead = (c) => { const a2 = c.yaw * Math.PI / 180; return Math.abs(Math.round(c.x + Math.sin(a2)) - b.x) < 0.3 && Math.abs(Math.round(c.y + Math.cos(a2)) - b.y) < 0.3; };
       const tg = bs.find((c) => c !== b && isBelt(c) && Math.abs(c.x - x) < 0.3 && Math.abs(c.y - y) < 0.3 && Math.max(0, Math.round(c.z || 0)) === lv);
       if (!tg || bs[tg.outputObjIdx] === b || ahead(tg)) return;

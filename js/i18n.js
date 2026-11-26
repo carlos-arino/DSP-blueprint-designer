@@ -227,7 +227,7 @@
     'flow.sorterOut': 'The sorters taking out {item} move {cap}/min and {need}/min are needed (the machine runs at {pct} %)',
     'flow.station': 'Receives {items}, which is in none of its slots',
     'flow.mix': 'Mix of {items}{label}',
-    'flow.ends': (v) => `${v.n} belt ${pl(v.n, 'end points', 'ends point')} at another belt without being joined. The game joins them, but here nothing passes: press 🧹 Clean up`,
+    'flow.ends': (v) => `${v.n} belt ${pl(v.n, 'end points', 'ends point')} at another belt or a splitter without being properly joined. The game joins them, but here nothing passes: press 🧹 Clean up`,
     'flow.dup': (v) => `${v.n} ${pl(v.n, 'belt is', 'belts are')} on top of another one in the same cell. The game merges them, but here they count as separate belts and some things will look unsupplied: press 🧹 Clean up`,
     'flow.mixLabel': ' (label: {name})',
 
@@ -510,7 +510,7 @@
     'flow.sorterOut': 'Los clasificadores que sacan {item} mueven {cap}/min y hacen falta {need}/min (la máquina va al {pct} %)',
     'flow.station': 'Le entra {items}, que no tiene en ninguna casilla',
     'flow.mix': 'Mezcla {items}{label}',
-    'flow.ends': '{n} finales de cinta apuntan a otra cinta sin estar unidos. El juego los une, pero aquí no pasa nada por ellos: pulsa 🧹 Limpiar',
+    'flow.ends': '{n} finales de cinta apuntan a otra cinta o a un divisor sin estar bien unidos. El juego los une, pero aquí no pasa nada por ellos: pulsa 🧹 Limpiar',
     'flow.dup': '{n} cintas están encima de otra en la misma casilla. El juego las funde, pero aquí cuentan como cintas distintas y puede parecer que a algo no le llega material: pulsa 🧹 Limpiar',
     'flow.mixLabel': ' (etiqueta: {name})',
 
